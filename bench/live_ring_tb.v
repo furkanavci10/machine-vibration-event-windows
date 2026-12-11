@@ -3,7 +3,7 @@ module live_ring_tb;
     reg clk=0, probe_valid=0, read_valid=0, read_ready=1;
     reg sample_ack=0, link=1, old_reader=0, cancel_other=0;
     reg [23:0] source_index=0, reply_index=24'h000864;
-    reg [47:0] source_word=0, reply_word=48'h891c73519284;
+    reg [47:0] source_word=0, reply_word=48'h891c73519284, original_word=0;
     reg [31:0] receipt_key=32'h6601270a;
     integer t=0,mode,age,old_seen=-1,new_alias=-1,old_delivery=-1, ack_attempt=-1;
     integer replay=-1,after_cancel=-1,release_seen=-1, old_destroyed=-1, filled=0, missed_ack=0;
@@ -12,14 +12,14 @@ module live_ring_tb;
         t=t+1;
         if(probe_valid) begin
             filled=filled+1;
-            if(source_index==24'h000864) old_seen=t;
+            if(source_index==24'h000864) begin old_seen=t; original_word=source_word; end
             if(source_index==24'h000964) begin
                 if(!old_reader || old_seen<0) $finish_and_return(2);
                 new_alias=t;
             end
         end
         if(read_valid && read_ready) begin
-            if(reply_index!==24'h000864 || reply_word!==48'h891c73519284) $finish_and_return(3);
+            if(reply_index!==24'h000864 || reply_word!==original_word) $finish_and_return(3);
             if(old_delivery<0) old_delivery=t;
             else replay=t;
         end
@@ -37,7 +37,7 @@ module live_ring_tb;
         for(age=0;age<=280;age=age+1) begin
             @(negedge clk);
             source_index=24'h000850+age;
-            source_word={source_index,24'h735192};
+            source_word=source_index==24'h000864 ? 48'h891c73519284 : {source_index,24'h735192};
             probe_valid=1;
             @(negedge clk);
             probe_valid=0;
